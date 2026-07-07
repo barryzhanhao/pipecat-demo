@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+
+# Model files (downloaded at runtime)
+asset/
+~/.cache/modelscope/
+~/.cache/huggingface/
+~/.cache/pipecat/
+
+# Runtime
+uv.lock

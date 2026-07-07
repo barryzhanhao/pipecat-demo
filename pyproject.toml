@@ -6,7 +6,7 @@ requires-python = ">=3.11"
 dependencies = [
     "python-dotenv",
     "uvicorn[standard]",
-    "pipecat-ai[websocket,runner]>=1.4.0",
+    "pipecat-ai[rnnoise,runner,websocket]>=1.4.0",
     "funasr",
     "numpy<2",
     "transformers<5.0",

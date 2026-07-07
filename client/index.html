@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pipecat + FunASR 中文语音识别</title>
+  <title>Pipecat 语音助手 Demo</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -26,27 +26,40 @@
       font-size: 24px;
       font-weight: 700;
       text-align: center;
-      margin-bottom: 8px;
+      margin-bottom: 4px;
       color: #2d3748;
     }
 
     .subtitle {
       text-align: center;
       color: #718096;
-      font-size: 14px;
-      margin-bottom: 24px;
+      font-size: 13px;
+      margin-bottom: 20px;
     }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      margin: 0 2px;
+    }
+    .badge.stt { background: #c6f6d5; color: #22543d; }
+    .badge.tts { background: #bee3f8; color: #1a365d; }
+    .badge.vad { background: #e9d8fd; color: #44337a; }
+    .badge.rnnoise { background: #fefcbf; color: #744210; }
 
     /* Status bar */
     .status-bar {
       background: white;
       border-radius: 12px;
-      padding: 16px 20px;
+      padding: 14px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
 
     .status-indicator {
@@ -65,6 +78,7 @@
     .status-dot.connected { background: #48bb78; box-shadow: 0 0 6px #48bb78; }
     .status-dot.connecting { background: #ecc94b; animation: pulse 1s infinite; }
     .status-dot.error { background: #f56565; }
+    .status-dot.speaking { background: #4299e1; box-shadow: 0 0 8px #4299e1; animation: pulse 0.8s infinite; }
 
     @keyframes pulse {
       0%, 100% { opacity: 1; }
@@ -90,106 +104,117 @@
       cursor: pointer;
       transition: all 0.2s;
     }
-    button:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    #connect-btn {
-      background: #48bb78;
-      color: white;
-    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #connect-btn { background: #48bb78; color: white; }
     #connect-btn:hover:not(:disabled) { background: #38a169; }
-
-    #disconnect-btn {
-      background: #f56565;
-      color: white;
-    }
+    #disconnect-btn { background: #f56565; color: white; }
     #disconnect-btn:hover:not(:disabled) { background: #e53e3e; }
 
-    /* VAD indicator */
-    .vad-indicator {
+    /* VAD + TTS status */
+    .status-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .indicator-card {
+      flex: 1;
       background: white;
-      border-radius: 12px;
-      padding: 12px 20px;
+      border-radius: 10px;
+      padding: 10px 14px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-      margin-bottom: 16px;
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
+
+    .indicator-card .icon { font-size: 18px; }
+    .indicator-card .label { font-size: 12px; color: #a0aec0; }
+    .indicator-card .value {
+      font-size: 13px;
+      font-weight: 600;
+      color: #4a5568;
+    }
+    .indicator-card.speaking .value { color: #4299e1; }
+    .indicator-card.listening .value { color: #48bb78; }
 
     .vad-bar {
       flex: 1;
-      height: 8px;
+      height: 6px;
       background: #e2e8f0;
-      border-radius: 4px;
+      border-radius: 3px;
       overflow: hidden;
     }
     .vad-bar-fill {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, #48bb78, #38a169);
-      border-radius: 4px;
+      border-radius: 3px;
       transition: width 0.15s;
     }
     .vad-bar-fill.speaking {
       width: 100% !important;
       background: linear-gradient(90deg, #48bb78, #38a169);
     }
-
-    .vad-label {
-      font-size: 13px;
-      font-weight: 600;
-      min-width: 56px;
-      color: #4a5568;
+    .vad-bar-fill.listening {
+      width: 100% !important;
+      background: linear-gradient(90deg, #4299e1, #3182ce);
     }
 
     /* Transcript area */
     .transcript-area {
       background: white;
       border-radius: 12px;
-      padding: 20px;
+      padding: 16px 20px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-      margin-bottom: 16px;
-    }
-
-    .transcript-area h3 {
-      font-size: 14px;
-      color: #a0aec0;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
       margin-bottom: 12px;
     }
 
+    .transcript-area h3 {
+      font-size: 13px;
+      color: #a0aec0;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+    }
+
     #transcript-list {
-      max-height: 360px;
+      max-height: 300px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
 
     .transcript-item {
-      padding: 10px 14px;
+      padding: 8px 12px;
       background: #f7fafc;
       border-radius: 8px;
-      border-left: 3px solid #48bb78;
       animation: fadeIn 0.3s ease;
     }
+    .transcript-item.user {
+      border-left: 3px solid #48bb78;
+    }
+    .transcript-item.bot {
+      border-left: 3px solid #4299e1;
+      background: #ebf8ff;
+    }
+    .transcript-item.interrupt {
+      border-left: 3px solid #f56565;
+      background: #fff5f5;
+    }
     .transcript-item .text {
-      font-size: 16px;
+      font-size: 15px;
       line-height: 1.5;
       color: #2d3748;
     }
     .transcript-item .meta {
       font-size: 11px;
       color: #a0aec0;
-      margin-top: 4px;
+      margin-top: 2px;
     }
 
     @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); }
+      from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
@@ -197,17 +222,17 @@
     .debug-panel {
       background: #1a202c;
       border-radius: 12px;
-      padding: 16px;
+      padding: 14px;
     }
     .debug-panel .header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
     .debug-panel .header h3 {
       color: #a0aec0;
-      font-size: 12px;
+      font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.05em;
     }
@@ -216,31 +241,38 @@
       font-size: 11px;
       background: #4a5568;
       color: #e2e8f0;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
     }
 
     #debug-log {
-      height: 200px;
+      height: 160px;
       overflow-y: auto;
       font-family: "SF Mono", "Fira Code", "Consolas", monospace;
       font-size: 11px;
       line-height: 1.6;
       color: #e2e8f0;
     }
-    #debug-log .log-entry {
-      padding: 1px 0;
-      word-break: break-all;
-    }
+    #debug-log .log-entry { padding: 1px 0; word-break: break-all; }
     #debug-log .log-entry.info { color: #63b3ed; }
     #debug-log .log-entry.warn { color: #ecc94b; }
     #debug-log .log-entry.error { color: #fc8181; }
     #debug-log .log-entry.stt { color: #68d391; }
     #debug-log .log-entry.vad { color: #d6bcfa; }
+    #debug-log .log-entry.tts { color: #f687b3; }
+    #debug-log .log-entry.interrupt { color: #fc8181; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>🎤 中文语音识别</h1>
-    <p class="subtitle">Pipecat + FunASR (SenseVoice) WebSocket Demo</p>
+    <h1>🎤 语音助手</h1>
+    <p class="subtitle">
+      <span class="badge stt">FunASR STT</span>
+      <span class="badge tts">ChatTTS</span>
+      <span class="badge vad">Silero VAD</span>
+      <span class="badge rnnoise">RNNoise</span>
+    </p>
 
     <!-- Status Bar -->
     <div class="status-bar">
@@ -254,20 +286,33 @@
       </div>
     </div>
 
-    <!-- VAD Indicator -->
-    <div class="vad-indicator">
-      <span class="vad-label" id="vad-label">空闲</span>
-      <div class="vad-bar">
-        <div class="vad-bar-fill" id="vad-bar-fill"></div>
+    <!-- Status Cards -->
+    <div class="status-row">
+      <div class="indicator-card" id="vad-card">
+        <span class="icon">🎙️</span>
+        <div style="flex:1">
+          <div class="label">VAD 状态</div>
+          <div class="value" id="vad-status-text">空闲</div>
+        </div>
+        <div class="vad-bar">
+          <div class="vad-bar-fill" id="vad-bar-fill"></div>
+        </div>
+      </div>
+      <div class="indicator-card" id="tts-card">
+        <span class="icon">🔊</span>
+        <div style="flex:1">
+          <div class="label">TTS 状态</div>
+          <div class="value" id="tts-status-text">空闲</div>
+        </div>
       </div>
     </div>
 
     <!-- Transcript -->
     <div class="transcript-area">
-      <h3>📝 识别结果</h3>
+      <h3>💬 对话记录</h3>
       <div id="transcript-list">
-        <div style="text-align:center;color:#a0aec0;font-size:14px;padding:40px 0;">
-          连接后开始说话，识别结果将显示在这里
+        <div style="text-align:center;color:#a0aec0;font-size:14px;padding:30px 0;">
+          连接后开始说话
         </div>
       </div>
     </div>
@@ -287,17 +332,18 @@
     // 配置
     // =========================================================================
     const SERVER_URL = 'http://localhost:7860';
-    const WS_SAMPLE_RATE = 16000;
+    const TARGET_SAMPLE_RATE = 16000;
 
     // =========================================================================
-    // DOM 元素
+    // DOM
     // =========================================================================
     const statusDot = document.getElementById('status-dot');
     const statusText = document.getElementById('status-text');
     const connectBtn = document.getElementById('connect-btn');
     const disconnectBtn = document.getElementById('disconnect-btn');
-    const vadLabel = document.getElementById('vad-label');
+    const vadStatusText = document.getElementById('vad-status-text');
     const vadBarFill = document.getElementById('vad-bar-fill');
+    const ttsStatusText = document.getElementById('tts-status-text');
     const transcriptList = document.getElementById('transcript-list');
     const debugLog = document.getElementById('debug-log');
     const clearLogBtn = document.getElementById('clear-log-btn');
@@ -307,31 +353,26 @@
     // =========================================================================
     let ws = null;
     let audioContext = null;
+    let playbackCtx = null;       // Separate context for playback
     let mediaStream = null;
     let scriptProcessor = null;
-    let mediaSource = null;
     let isConnected = false;
-    let isRecording = false;
-    let isSpeaking = false;
+    let isSpeaking = false;       // VAD state
+    let isTTSPlaying = false;     // TTS state
     let transcriptCount = 0;
 
+    // Audio playback buffer
+    let audioQueue = [];
+    let isPlaying = false;
+    let playSource = null;
+
     // =========================================================================
-    // 工具函数
+    // 工具
     // =========================================================================
     function setStatus(state, text) {
       statusDot.className = 'status-dot';
-      if (state === 'connected') {
-        statusDot.classList.add('connected');
-        statusText.textContent = text || '已连接';
-      } else if (state === 'connecting') {
-        statusDot.classList.add('connecting');
-        statusText.textContent = text || '连接中...';
-      } else if (state === 'error') {
-        statusDot.classList.add('error');
-        statusText.textContent = text || '错误';
-      } else {
-        statusText.textContent = text || '未连接';
-      }
+      statusDot.classList.add(state);
+      statusText.textContent = text;
     }
 
     function log(message, type = 'info') {
@@ -344,18 +385,18 @@
       console.log(`[${type}] ${message}`);
     }
 
-    function addTranscript(text, language) {
+    function addTranscript(text, type = 'user') {
       transcriptCount++;
-      // Remove placeholder if present
       const placeholder = transcriptList.querySelector('div[style*="text-align:center"]');
       if (placeholder) placeholder.remove();
 
       const item = document.createElement('div');
-      item.className = 'transcript-item';
+      item.className = `transcript-item ${type}`;
       const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      const labels = { user: '🎤 你', bot: '🤖 助手', interrupt: '⛔ 打断' };
       item.innerHTML = `
         <div class="text">${escapeHtml(text)}</div>
-        <div class="meta">#${transcriptCount} · ${time} · ${language || 'auto'}</div>
+        <div class="meta">${labels[type] || ''} · ${time}</div>
       `;
       transcriptList.appendChild(item);
       transcriptList.scrollTop = transcriptList.scrollHeight;
@@ -369,57 +410,134 @@
 
     function setVadState(speaking) {
       isSpeaking = speaking;
-      vadLabel.textContent = speaking ? '说话中' : '空闲';
+      vadStatusText.textContent = speaking ? '说话中' : '空闲';
       vadBarFill.className = 'vad-bar-fill' + (speaking ? ' speaking' : '');
-      if (!speaking) {
-        vadBarFill.style.width = '0%';
+      if (!speaking) vadBarFill.style.width = '0%';
+      const card = document.getElementById('vad-card');
+      card.className = 'indicator-card' + (speaking ? ' listening' : '');
+    }
+
+    function setTTSState(playing) {
+      isTTSPlaying = playing;
+      ttsStatusText.textContent = playing ? '播放中' : '空闲';
+      const card = document.getElementById('tts-card');
+      card.className = 'indicator-card' + (playing ? ' speaking' : '');
+      if (playing) {
+        statusDot.className = 'status-dot speaking';
+        statusText.textContent = '播放中';
+      } else {
+        statusDot.className = 'status-dot connected';
+        statusText.textContent = '已连接';
       }
     }
 
     // =========================================================================
-    // 音频处理：将麦克风音频降采样到 16kHz PCM16
+    // 音频播放 (从 WebSocket 接收 TTS 音频并播放)
+    // =========================================================================
+    function initPlaybackContext() {
+      if (!playbackCtx) {
+        playbackCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (playbackCtx.state === 'suspended') {
+        playbackCtx.resume();
+      }
+      return playbackCtx;
+    }
+
+    function playTTSAudio(base64Data, sampleRate) {
+      // Decode base64 → PCM16 Int16Array → Float32 → AudioBuffer
+      const binaryStr = atob(base64Data);
+      const bytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+      const int16 = new Int16Array(bytes.buffer);
+      const float32 = new Float32Array(int16.length);
+      for (let i = 0; i < int16.length; i++) {
+        float32[i] = int16[i] / 32768.0;
+      }
+
+      audioQueue.push({ data: float32, sampleRate: sampleRate || 24000 });
+      if (!isPlaying) processAudioQueue();
+    }
+
+    async function processAudioQueue() {
+      if (audioQueue.length === 0) {
+        isPlaying = false;
+        return;
+      }
+      isPlaying = true;
+
+      try {
+        const ctx = initPlaybackContext();
+        const chunk = audioQueue.shift();
+        const sr = chunk.sampleRate;
+
+        const buffer = ctx.createBuffer(1, chunk.data.length, sr);
+        buffer.getChannelData(0).set(chunk.data);
+
+        playSource = ctx.createBufferSource();
+        playSource.buffer = buffer;
+        playSource.connect(ctx.destination);
+
+        playSource.onended = () => {
+          playSource = null;
+          processAudioQueue();
+        };
+
+        playSource.start();
+      } catch (err) {
+        log(`播放错误: ${err.message}`, 'error');
+        isPlaying = false;
+        audioQueue = [];
+      }
+    }
+
+    function stopTTSPlayback() {
+      audioQueue = [];
+      isPlaying = false;
+      if (playSource) {
+        try { playSource.stop(); } catch(e) {}
+        playSource = null;
+      }
+      setTTSState(false);
+      log('⛔ TTS 播放已停止', 'interrupt');
+    }
+
+    // =========================================================================
+    // 音频采集 (麦克风 → WebSocket)
     // =========================================================================
     function startAudioCapture() {
       return new Promise(async (resolve, reject) => {
         try {
           mediaStream = await navigator.mediaDevices.getUserMedia({
             audio: {
-              echoCancellation: true,
+              echoCancellation: true,   // ✅ 浏览器端 AEC
               noiseSuppression: true,
               sampleRate: { ideal: 48000 },
               channelCount: 1,
             }
           });
 
-          const sampleRate = 48000; // 浏览器采集率
+          const sampleRate = 48000;
           audioContext = new AudioContext({ sampleRate });
-
           const source = audioContext.createMediaStreamSource(mediaStream);
 
-          // 使用 ScriptProcessorNode 处理实时音频
           const bufferSize = 2048;
           scriptProcessor = audioContext.createScriptProcessor(bufferSize, 1, 1);
-
           source.connect(scriptProcessor);
           scriptProcessor.connect(audioContext.destination);
 
-          // 降采样 + PCM16 + Base64 发送
           scriptProcessor.onaudioprocess = (event) => {
             if (!isConnected || !ws || ws.readyState !== WebSocket.OPEN) return;
-
             const inputData = event.inputBuffer.getChannelData(0);
-            // Float32Array at 48kHz → downsampled to 16kHz
-            const downsampled = downsampleAudio(inputData, sampleRate, WS_SAMPLE_RATE);
-            // Float32 → PCM16 (Int16)
+            const downsampled = downsampleAudio(inputData, sampleRate, TARGET_SAMPLE_RATE);
             const pcm16 = float32ToPCM16(downsampled);
-            // Base64
-            const base64 = arrayBufferToBase64(pcm16.buffer);
-            // Send
-            ws.send(JSON.stringify({ type: 'audio', data: base64 }));
+            const b64 = arrayBufferToBase64(pcm16.buffer);
+            ws.send(JSON.stringify({ type: 'audio', data: b64 }));
           };
 
-          isRecording = true;
-          log('🎤 麦克风已启动 (48kHz → 16kHz 降采样)', 'info');
+          log('🎤 麦克风已启动 (AEC + 降采样)', 'info');
           resolve();
         } catch (err) {
           log(`❌ 麦克风错误: ${err.message}`, 'error');
@@ -434,8 +552,7 @@
       const newLength = Math.round(buffer.length / ratio);
       const result = new Float32Array(newLength);
       for (let i = 0; i < newLength; i++) {
-        const srcIndex = Math.round(i * ratio);
-        result[i] = buffer[Math.min(srcIndex, buffer.length - 1)];
+        result[i] = buffer[Math.min(Math.round(i * ratio), buffer.length - 1)];
       }
       return result;
     }
@@ -452,26 +569,14 @@
     function arrayBufferToBase64(buffer) {
       const bytes = new Uint8Array(buffer);
       let binary = '';
-      for (let i = 0; i < bytes.byteLength; i++) {
-        binary += String.fromCharCode(bytes[i]);
-      }
+      for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
       return btoa(binary);
     }
 
     function stopAudioCapture() {
-      isRecording = false;
-      if (scriptProcessor) {
-        scriptProcessor.disconnect();
-        scriptProcessor = null;
-      }
-      if (audioContext) {
-        audioContext.close().catch(() => {});
-        audioContext = null;
-      }
-      if (mediaStream) {
-        mediaStream.getTracks().forEach(t => t.stop());
-        mediaStream = null;
-      }
+      if (scriptProcessor) { scriptProcessor.disconnect(); scriptProcessor = null; }
+      if (audioContext) { audioContext.close().catch(() => {}); audioContext = null; }
+      if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
       log('⏹️ 麦克风已关闭', 'info');
     }
 
@@ -485,28 +590,22 @@
         setStatus('connecting', '正在启动...');
         connectBtn.disabled = true;
 
-        // Step 1: POST /start 获取 WebSocket 地址
-        log('🔄 POST /start 获取会话...', 'info');
-        const startResp = await fetch(`${SERVER_URL}/start`, {
+        // POST /start
+        log('🔄 获取会话...', 'info');
+        const resp = await fetch(`${SERVER_URL}/start`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ transport: 'websocket' }),
         });
-        if (!startResp.ok) {
-          throw new Error(`/start 返回 ${startResp.status}: ${await startResp.text()}`);
-        }
-        const startData = await startResp.json();
-        log(`📡 WebSocket URL: ${startData.wsUrl}`, 'info');
-        if (startData.token) {
-          log(`🔑 Token: ${startData.token.substring(0, 8)}...`, 'info');
-        }
+        if (!resp.ok) throw new Error(`/start 返回 ${resp.status}`);
+        const data = await resp.json();
+        log(`📡 ${data.wsUrl}`, 'info');
 
-        // Step 2: 建立 WebSocket 连接
-        const wsUrl = startData.token
-          ? `${startData.wsUrl}?token=${encodeURIComponent(startData.token)}`
-          : startData.wsUrl;
+        const wsUrl = data.token
+          ? `${data.wsUrl}?token=${encodeURIComponent(data.token)}`
+          : data.wsUrl;
 
-        log(`🔗 正在连接 WebSocket...`, 'info');
+        log('🔗 连接 WebSocket...', 'info');
         ws = new WebSocket(wsUrl);
 
         ws.onopen = async () => {
@@ -515,33 +614,28 @@
           disconnectBtn.disabled = false;
           log('✅ WebSocket 已连接', 'info');
 
-          // 启动麦克风
           try {
             await startAudioCapture();
           } catch (err) {
-            log(`⚠️ 麦克风启动失败: ${err.message}`, 'warn');
-            log('请确保已授予麦克风权限', 'warn');
+            log(`⚠️ 麦克风失败: ${err.message}`, 'warn');
           }
         };
 
         ws.onmessage = (event) => {
           try {
             const msg = JSON.parse(event.data);
-            handleServerMessage(msg);
+            handleMessage(msg);
           } catch (err) {
             log(`⚠️ 消息解析失败: ${err.message}`, 'warn');
           }
         };
 
         ws.onclose = (event) => {
-          log(`🔌 WebSocket 已断开 (code=${event.code})`, 'info');
+          log(`🔌 WebSocket 断开 (code=${event.code})`, 'info');
           disconnect();
         };
 
-        ws.onerror = (err) => {
-          log(`❌ WebSocket 错误`, 'error');
-          setStatus('error', '连接错误');
-        };
+        ws.onerror = () => log('❌ WebSocket 错误', 'error');
 
       } catch (err) {
         log(`❌ 连接失败: ${err.message}`, 'error');
@@ -550,50 +644,63 @@
       }
     }
 
-    function handleServerMessage(msg) {
+    function handleMessage(msg) {
       switch (msg.type) {
-        case 'transcription':
-          log(`📝 STT: ${msg.text}`, 'stt');
-          addTranscript(msg.text, msg.language);
+        case 'vad':
+          log(`🎙️ VAD: ${msg.state === 'started' ? '开始说话' : '停止说话'}`, 'vad');
+          setVadState(msg.state === 'started');
           break;
 
-        case 'vad':
-          if (msg.state === 'started') {
-            setVadState(true);
-            log('🗣️ VAD: 开始说话', 'vad');
-          } else if (msg.state === 'stopped') {
-            setVadState(false);
-            log('🤫 VAD: 停止说话', 'vad');
+        case 'transcription':
+          log(`📝 STT: ${msg.text}`, 'stt');
+          addTranscript(msg.text, 'user');
+          break;
+
+        case 'tts_text':
+          if (!msg.is_user) {
+            log(`🔊 TTS: ${msg.text}`, 'tts');
+            addTranscript(msg.text, 'bot');
           }
           break;
 
-        case 'error':
-          log(`⚠️ 服务器错误: ${msg.message}`, 'error');
+        case 'tts_audio':
+          playTTSAudio(msg.data, msg.sample_rate || 24000);
+          setTTSState(true);
+          break;
+
+        case 'tts_state':
+          if (msg.state === 'stopped') {
+            setTTSState(false);
+          }
+          break;
+
+        case 'interrupt':
+          log(`⛔ 打断: "${msg.keyword}"`, 'interrupt');
+          addTranscript(`说"${msg.keyword}"触发打断`, 'interrupt');
+          stopTTSPlayback();
           break;
 
         case 'server_message':
-          log(`📬 服务器消息: ${JSON.stringify(msg.data)}`, 'info');
+          log(`📬 ${JSON.stringify(msg.data)}`, 'info');
           break;
 
         default:
-          log(`📨 未知消息: ${JSON.stringify(msg)}`, 'info');
+          log(`📨 ${JSON.stringify(msg)}`, 'info');
       }
     }
 
     function disconnect() {
       isConnected = false;
       setVadState(false);
+      setTTSState(false);
+      stopTTSPlayback();
       stopAudioCapture();
 
-      if (ws) {
-        try { ws.close(); } catch(e) {}
-        ws = null;
-      }
-
+      if (ws) { try { ws.close(); } catch(e) {} ws = null; }
       setStatus('disconnected', '已断开');
       connectBtn.disabled = false;
       disconnectBtn.disabled = true;
-      log('👋 已断开连接', 'info');
+      log('👋 已断开', 'info');
     }
 
     // =========================================================================
@@ -601,19 +708,12 @@
     // =========================================================================
     connectBtn.addEventListener('click', connect);
     disconnectBtn.addEventListener('click', disconnect);
+    clearLogBtn.addEventListener('click', () => { debugLog.innerHTML = ''; });
+    window.addEventListener('beforeunload', () => { if (isConnected) disconnect(); });
 
-    clearLogBtn.addEventListener('click', () => {
-      debugLog.innerHTML = '';
-    });
-
-    // 页面关闭时自动断开
-    window.addEventListener('beforeunload', () => {
-      if (isConnected) disconnect();
-    });
-
-    // 初始状态
-    log('💡 点击「连接」开始语音识别', 'info');
-    log('💡 需要允许麦克风权限', 'info');
+    log('💡 点击「连接」开始', 'info');
+    log('💡 说话后 TTS 会朗读你的话', 'info');
+    log('💡 说"停下来"打断 TTS', 'info');
   </script>
 </body>
 </html>
