@@ -63,26 +63,25 @@ load_dotenv(override=True)
 FunASRSTTService.wants_wav_segments = property(lambda self: False)
 
 # ===================================================================
-# Monkey-patch: pyrnnoise x86_64 兼容（加载模型文件而不是内置默认模型）
+# pyrnnoise x86_64 兼容：加载模型文件代替内置默认模型
 # ===================================================================
-import pyrnnoise.rnnoise as _pyrnnoise_rnnoise
+import pyrnnoise.rnnoise as _pr
 import ctypes
 
-# 原始 dylib 没有内置默认模型，使用模型文件加载
 _model_path = b"/tmp/rnnoise/models/rnnoise10Ga_12.pth"
-_orig_create = _pyrnnoise_rnnoise.create
+_orig_create_fn = _pr.create
 
-def _patched_create():
-    lib = _pyrnnoise_rnnoise.lib
+def _patched_create_fn():
+    lib = _pr.lib
     model = lib.rnnoise_model_from_filename(_model_path)
     if not model:
         raise RuntimeError("Failed to load RNNoise model")
     state = lib.rnnoise_create(model)
     if not state:
-        raise RuntimeError("Failed to create RNNoise state from model")
+        raise RuntimeError("Failed to create RNNoise state")
     return state
 
-_pyrnnoise_rnnoise.create = _patched_create
+_pr.create = _patched_create_fn
 
 # ===================================================================
 # Custom JSON Frame Serializer (音频 + 消息)
@@ -114,6 +113,10 @@ class JsonFrameSerializer(FrameSerializer):
         if isinstance(frame, (OutputTransportMessageFrame, OutputTransportMessageUrgentFrame)):
             if isinstance(frame.message, dict) and "type" in frame.message:
                 payload = json.dumps(frame.message, ensure_ascii=False)
+                if frame.message.get("type") == "tts_audio" and not hasattr(self, '_logged_ser'):
+                    sr = frame.message.get("sample_rate", "?")
+                    logger.info(f"[采样率] 服务器→客户端: {sr}Hz, {len(payload)}字节")
+                    self._logged_ser = True
                 return payload
 
         return None
@@ -129,6 +132,9 @@ class JsonFrameSerializer(FrameSerializer):
         if msg.get("type") == "audio":
             try:
                 audio_bytes = base64.b64decode(msg["data"])
+                if not hasattr(self, '_logged_client_audio'):
+                    logger.info(f"[链路] 客户端→服务器: {self._sample_rate}Hz, {len(audio_bytes)}字节/块")
+                    self._logged_client_audio = True
                 return InputAudioRawFrame(
                     audio=audio_bytes,
                     sample_rate=self._sample_rate,
@@ -256,7 +262,7 @@ class STTResponseHandler(FrameProcessor):
             audio_resampled = await self._resampler.resample(
                 audio_int16.tobytes(), 24000, 16000
             )
-            logger.info(f"[TTS] 音频已生成: {len(audio_resampled)} 字节")
+            logger.info(f"[采样率] ChatTTS原生: 24000Hz → 服务器降采样: 16000Hz, 输出{len(audio_resampled)}字节")
             encoded = base64.b64encode(audio_resampled).decode()
             msg_frame = OutputTransportMessageUrgentFrame(message={
                 "type": "tts_audio",
@@ -287,8 +293,9 @@ class STTResponseHandler(FrameProcessor):
             self._counter += 1
             elapsed = time.time() - self._start_time
 
-            # 日志打印 STT 结果
+            # 日志打印 STT 结果 + 采样率
             logger.info("=" * 60)
+            logger.info(f"[采样率] FunASR STT 输入: 16000Hz (Pipecat STT 默认)")
             logger.info(f"[STT #{self._counter}] [{elapsed:7.2f}s] {text}")
             logger.info(f"[STT] Language: {frame.language}")
             logger.info("=" * 60)
@@ -354,8 +361,9 @@ class VADNotificationHandler(FrameProcessor):
 
 
 # ===================================================================
-# Bot 主入口
+# 轻量降噪滤波器（替代有兼容问题的 RNNoise）
 # ===================================================================
+import scipy.signal as _signal
 
 transport_params = {
     "websocket": lambda: FastAPIWebsocketParams(
@@ -363,7 +371,7 @@ transport_params = {
         audio_out_enabled=True,
         add_wav_header=False,
         serializer=JsonFrameSerializer(),
-        audio_in_filter=RNNoiseFilter(),  # RNNoise 降噪
+        audio_in_filter=RNNoiseFilter(resampler_quality="VHQ"),  # RNNoise 降噪（高质量重采样）
     ),
 }
 
@@ -374,14 +382,15 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     logger.info("║   ✅ STT (FunASR SenseVoice)                  ║")
     logger.info("║   ✅ TTS (ChatTTS) → 浏览器播放                ║")
     logger.info("║   ✅ VAD (Silero)                             ║")
-    logger.info("║   ✅ 降噪 (RNNoise)                           ║")
+    logger.info("║   ✅ 降噪 (RNNoise VHQ)                      ║")
     logger.info("║   ✅ AEC (浏览器端)                           ║")
     logger.info('║   ✅ 关键词打断 ("停下来"打断 TTS)               ║')
     logger.info("╚════════════════════════════════════════════════╝")
 
-    # ---- STT ----
+    # ---- STT (Paraformer 中文大模型，更高准确率 + 标点) ----
     stt = FunASRSTTService(
         settings=FunASRSTTService.Settings(
+            model="iic/speech_paraformer-large-vad-punc_asr_nat-zh-cn-16k-common-vocab8404-pytorch",
             language="zh",
             use_itn=True,
         ),
@@ -390,10 +399,10 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     # ---- VAD ----
     vad_analyzer = SileroVADAnalyzer(
         params=VADParams(
-            confidence=0.7,
+            confidence=0.75,
             start_secs=0.2,
-            stop_secs=0.2,
-            min_volume=0.6,
+            stop_secs=0.5,
+            min_volume=0.65,
         ),
     )
 

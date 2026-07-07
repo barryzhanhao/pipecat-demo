@@ -457,7 +457,11 @@
         float32[i] = int16[i] / 32768.0;
       }
 
-      audioQueue.push({ data: float32, sampleRate: sampleRate || 24000 });
+      if (!this._loggedTtsAudio) {
+        log(`[采样率] TTS音频接收: ${sampleRate || 16000}Hz, ${int16.length}样本`, 'info');
+        this._loggedTtsAudio = true;
+      }
+      audioQueue.push({ data: float32, sampleRate: sampleRate || 16000 });
       if (!isPlaying) processAudioQueue();
     }
 
@@ -512,15 +516,14 @@
         try {
           mediaStream = await navigator.mediaDevices.getUserMedia({
             audio: {
-              echoCancellation: true,   // ✅ 浏览器端 AEC
+              echoCancellation: true,
               noiseSuppression: true,
-              sampleRate: { ideal: 48000 },
               channelCount: 1,
             }
           });
 
-          const sampleRate = 48000;
-          audioContext = new AudioContext({ sampleRate });
+          // 统一 16kHz，浏览器系统重采样（比 JS 降采样质量高得多）
+          audioContext = new AudioContext({ sampleRate: 16000 });
           const source = audioContext.createMediaStreamSource(mediaStream);
 
           const bufferSize = 2048;
@@ -531,28 +534,55 @@
           scriptProcessor.onaudioprocess = (event) => {
             if (!isConnected || !ws || ws.readyState !== WebSocket.OPEN) return;
             const inputData = event.inputBuffer.getChannelData(0);
-            const downsampled = downsampleAudio(inputData, sampleRate, TARGET_SAMPLE_RATE);
-            const pcm16 = float32ToPCM16(downsampled);
+            // AudioContext 已输出 16kHz，无需 JS 降采样
+            const pcm16 = float32ToPCM16(inputData);
             const b64 = arrayBufferToBase64(pcm16.buffer);
             ws.send(JSON.stringify({ type: 'audio', data: b64 }));
           };
 
-          log('🎤 麦克风已启动 (AEC + 降采样)', 'info');
+          log(`[采样率] 麦克风采集: ${audioContext.sampleRate}Hz → WebSocket发送: 16000Hz`, 'info');
           resolve();
         } catch (err) {
-          log(`❌ 麦克风错误: ${err.message}`, 'error');
-          reject(err);
+          // 降级：使用默认采样率 + JS 线性插值降采样
+          try {
+            audioContext = new AudioContext();
+            const actualSr = audioContext.sampleRate;
+            const source = audioContext.createMediaStreamSource(mediaStream);
+            scriptProcessor = audioContext.createScriptProcessor(2048, 1, 1);
+            source.connect(scriptProcessor);
+            scriptProcessor.connect(audioContext.destination);
+
+            scriptProcessor.onaudioprocess = (event) => {
+              if (!isConnected || !ws || ws.readyState !== WebSocket.OPEN) return;
+              const inputData = event.inputBuffer.getChannelData(0);
+              const downsampled = linearDownsample(inputData, actualSr, 16000);
+              const pcm16 = float32ToPCM16(downsampled);
+              const b64 = arrayBufferToBase64(pcm16.buffer);
+              ws.send(JSON.stringify({ type: 'audio', data: b64 }));
+            };
+
+            log(`[采样率] 麦克风采集: ${actualSr}Hz → JS线性插值降采样: 16000Hz`, 'info');
+            resolve();
+          } catch (err2) {
+            log(`❌ 麦克风错误: ${err2.message}`, 'error');
+            reject(err2);
+          }
         }
       });
     }
 
-    function downsampleAudio(buffer, fromRate, toRate) {
+    // 线性插值降采样（后备方案，仅当 16kHz AudioContext 不可用时）
+    function linearDownsample(buffer, fromRate, toRate) {
       if (fromRate === toRate) return buffer;
       const ratio = fromRate / toRate;
       const newLength = Math.round(buffer.length / ratio);
       const result = new Float32Array(newLength);
       for (let i = 0; i < newLength; i++) {
-        result[i] = buffer[Math.min(Math.round(i * ratio), buffer.length - 1)];
+        const pos = i * ratio;
+        const idx = Math.floor(pos);
+        const frac = pos - idx;
+        const next = Math.min(idx + 1, buffer.length - 1);
+        result[i] = buffer[idx] * (1 - frac) + buffer[next] * frac;
       }
       return result;
     }
@@ -664,7 +694,7 @@
           break;
 
         case 'tts_audio':
-          playTTSAudio(msg.data, msg.sample_rate || 24000);
+          playTTSAudio(msg.data, msg.sample_rate || 16000);
           setTTSState(true);
           break;
 
