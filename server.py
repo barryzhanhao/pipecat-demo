@@ -63,6 +63,25 @@ load_dotenv(override=True)
 FunASRSTTService.wants_wav_segments = property(lambda self: False)
 
 # ===================================================================
+# 预加载 FunASR 模型（全局共享，避免每次连接重新加载）
+# ===================================================================
+_funasr_model_name = "iic/speech_paraformer-large-vad-punc_asr_nat-zh-cn-16k-common-vocab8404-pytorch"
+_funasr_shared_model = None
+
+async def preload_funasr_model():
+    """服务器启动时预加载 FunASR 模型。"""
+    global _funasr_shared_model
+    from funasr import AutoModel
+    logger.info("正在预加载 FunASR 模型 (Paraformer-Large 901MB)...")
+    _funasr_shared_model = await asyncio.to_thread(
+        lambda: AutoModel(
+            model=_funasr_model_name, device='cpu', disable_update=True,
+            model_revision='v2.0.4',
+        )
+    )
+    logger.info("FunASR 模型预加载完成")
+
+# ===================================================================
 # pyrnnoise x86_64 兼容：加载模型文件代替内置默认模型
 # ===================================================================
 import pyrnnoise.rnnoise as _pr
@@ -82,6 +101,35 @@ def _patched_create_fn():
     return state
 
 _pr.create = _patched_create_fn
+
+# ===================================================================
+# FunASRSTTService 复用预加载模型
+# ===================================================================
+import pipecat.services.funasr.stt as _stt_mod
+_stt_original_auto = _stt_mod.AutoModel
+
+def _stt_auto_model(*args, **kwargs):
+    if _funasr_shared_model is not None:
+        return _funasr_shared_model
+    return _stt_original_auto(*args, **kwargs)
+
+_stt_mod.AutoModel = _stt_auto_model
+
+# ===================================================================
+# 在模块加载时启动后台预加载（首次连接不被阻塞）
+# ===================================================================
+def _background_preload():
+    """在后台线程中预加载 FunASR 模型。"""
+    import asyncio
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    try:
+        loop.run_until_complete(preload_funasr_model())
+    finally:
+        loop.close()
+
+import threading
+threading.Thread(target=_background_preload, daemon=True).start()
 
 # ===================================================================
 # Custom JSON Frame Serializer (音频 + 消息)
@@ -223,37 +271,38 @@ class STTResponseHandler(FrameProcessor):
     以 OutputTransportMessageFrame 推送给客户端。
     """
 
+    # 所有实例共享同一个 ChatTTS 模型
+    _shared_chat = None
+
     def __init__(self):
         super().__init__()
         self._start_time = time.time()
         self._counter = 0
         self._last_text = ""
-        self._chat = None
         self._resampler = create_stream_resampler()
-        self._load_lock = asyncio.Lock()
 
     async def _ensure_chattts(self):
-        if self._chat is not None:
+        if STTResponseHandler._shared_chat is not None:
             return
-        async with self._load_lock:
-            if self._chat is not None:
-                return
-            logger.info("正在加载 ChatTTS 模型...")
-            await asyncio.to_thread(self._load_sync)
-            logger.info("ChatTTS 模型加载完成")
-
-    def _load_sync(self):
-        import ChatTTS
-        self._chat = ChatTTS.Chat()
-        self._chat.load(compile=False, source="huggingface")
+        # 首次加载（每个进程生命周期只执行一次）
+        logger.info("正在加载 ChatTTS 模型...")
+        loop = asyncio.get_running_loop()
+        def _load():
+            import ChatTTS
+            chat = ChatTTS.Chat()
+            chat.load(compile=False, source="huggingface")
+            return chat
+        STTResponseHandler._shared_chat = await loop.run_in_executor(None, _load)
+        logger.info("ChatTTS 模型加载完成")
 
     async def _synthesize_and_send(self, text: str):
         """合成 TTS 音频并通过 push_frame 发送给客户端。"""
         await self._ensure_chattts()
+        chat = STTResponseHandler._shared_chat
         logger.info(f"[TTS] 合成: {text}")
         try:
             wavs = await asyncio.to_thread(
-                self._chat.infer, [text], use_decoder=True
+                chat.infer, [text], use_decoder=True
             )
             audio = wavs[0]
             if audio.ndim > 1:
@@ -390,7 +439,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     # ---- STT (Paraformer 中文大模型，更高准确率 + 标点) ----
     stt = FunASRSTTService(
         settings=FunASRSTTService.Settings(
-            model="iic/speech_paraformer-large-vad-punc_asr_nat-zh-cn-16k-common-vocab8404-pytorch",
+            model=_funasr_model_name,
             language="zh",
             use_itn=True,
         ),
@@ -424,6 +473,7 @@ async def run_bot(transport: BaseTransport, runner_args: RunnerArguments):
     stt_handler = STTResponseHandler()
     barge_in = KeywordBargeInStrategy()
     vad_notifier = VADNotificationHandler()
+
 
     # 预加载 ChatTTS 模型
     logger.info("正在预加载 ChatTTS 模型...")
