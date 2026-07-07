@@ -1,0 +1,111 @@
+2026-07-06 21:02:55.561 | INFO     | pipecat:<module>:54 - ᓚᘏᗢ Pipecat 1.5.0 (Python 3.12.11 (main, Jun  3 2025, 15:41:47) [Clang 15.0.0 (clang-1500.1.0.2.5)]) ᓚᘏᗢ
+[transformers] Disabling PyTorch because PyTorch >= 2.4 is required but found 2.2.2
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+2026-07-06 21:03:05.015 | ERROR    | pipecat.runner.run:_setup_frontend_routes:746 - Prebuilt frontend not available: No module named 'pipecat_ai_prebuilt'
+INFO:     Started server process [4779]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://localhost:7860 (Press CTRL+C to quit)
+
+🚀 Bot ready!
+   → Open: http://localhost:7860
+   → Enabled transports: telephony, websocket
+   → Disabled transports: daily (install pipecat-ai[daily]), webrtc (install pipecat-ai[webrtc])
+   → Allowed origins: all (no restriction)
+
+INFO:     ::1:60639 - "GET /status HTTP/1.1" 200 OK
+2026-07-06 21:06:56.910 | DEBUG    | pipecat.runner.run:start_agent:595 - Received request: {'transport': 'websocket'}
+INFO:     ::1:60883 - "POST /start HTTP/1.1" 200 OK
+INFO:     ::1:60884 - "WebSocket /ws-client" [accepted]
+INFO:     connection open
+2026-07-06 21:06:56.928 | DEBUG    | pipecat.runner.run:_handle_plain_ws:483 - Plain WebSocket connection accepted
+2026-07-06 21:06:56.929 | DEBUG    | pipecat.runner.utils:_get_transport_params:479 - Using transport params for websocket
+2026-07-06 21:06:56.929 | INFO     | __main__:run_bot:196 - ╔════════════════════════════════════════════════╗
+2026-07-06 21:06:56.929 | INFO     | __main__:run_bot:197 - ║   Pipecat + FunASR 中文语音识别 Demo          ║
+2026-07-06 21:06:56.929 | INFO     | __main__:run_bot:198 - ╚════════════════════════════════════════════════╝
+2026-07-06 21:06:56.929 | DEBUG    | pipecat.services.funasr.stt:__init__:128 - Loading FunASR model iic/SenseVoiceSmall...
+2026-07-06 21:06:57,687 | INFO    | modelscope_hub.download | Downloading 20 files from iic/SenseVoiceSmall@master
+funasr version: 1.3.14.
+Downloading:   0%|          | 0/20 [00:00<?, ?file/s]Downloading: 100%|██████████| 20/20 [00:01<00:00, 10.17file/s]Downloading: 100%|██████████| 20/20 [00:01<00:00, 10.17file/s]
+WARNING:root:trust_remote_code: False
+2026-07-06 21:07:02.455 | DEBUG    | pipecat.services.funasr.stt:__init__:130 - Loaded FunASR model
+2026-07-06 21:07:02.455 | DEBUG    | pipecat.audio.vad.silero:__init__:146 - Loading Silero VAD model...
+2026-07-06 21:07:02.554 | DEBUG    | pipecat.audio.vad.silero:__init__:168 - Loaded Silero VAD
+2026-07-06 21:07:02.558 | DEBUG    | pipecat.audio.turn.smart_turn.local_smart_turn_v3:__init__:68 - Loading Local Smart Turn v3.x model from /Users/zhanhao/Workspace/pipecat-demo/.venv/lib/python3.12/site-packages/pipecat/audio/turn/smart_turn/data/smart-turn-v3.2-cpu.onnx...
+2026-07-06 21:07:02.618 | DEBUG    | pipecat.audio.turn.smart_turn.local_smart_turn_v3:__init__:78 - Loaded Local Smart Turn v3.x
+2026-07-06 21:07:02.618 | DEBUG    | pipecat.processors.frame_processor:link:566 - Linking Pipeline#0::Source -> FastAPIWebsocketInputTransport#0
+2026-07-06 21:07:02.619 | DEBUG    | pipecat.processors.frame_processor:link:566 - Linking FastAPIWebsocketInputTransport#0 -> LLMUserAggregator#0
+2026-07-06 21:07:02.619 | DEBUG    | pipecat.processors.frame_processor:link:566 - Linking LLMUserAggregator#0 -> VADNotificationHandler#0
+2026-07-06 21:07:02.619 | DEBUG    | pipecat.processors.frame_processor:link:566 - Linking VADNotificationHandler#0 -> FunASRSTTService#0
+2026-07-06 21:07:02.619 | DEBUG    | pipecat.processors.frame_processor:link:566 - Linking FunASRSTTService#0 -> TranscriptionHandler#0
+2026-07-06 21:07:02.619 | DEBUG    | pipecat.processors.frame_processor:link:566 - Linking TranscriptionHandler#0 -> FastAPIWebsocketOutputTransport#0
+2026-07-06 21:07:02.619 | DEBUG    | pipecat.processors.frame_processor:link:566 - Linking FastAPIWebsocketOutputTransport#0 -> LLMAssistantAggregator#0
+2026-07-06 21:07:02.619 | DEBUG    | pipecat.processors.frame_processor:link:566 - Linking LLMAssistantAggregator#0 -> Pipeline#0::Sink
+2026-07-06 21:07:02.620 | DEBUG    | pipecat.processors.frame_processor:link:566 - Linking PipelineWorker#0::Source -> RTVIProcessor#0
+2026-07-06 21:07:02.620 | DEBUG    | pipecat.processors.frame_processor:link:566 - Linking RTVIProcessor#0 -> Pipeline#0
+2026-07-06 21:07:02.620 | DEBUG    | pipecat.processors.frame_processor:link:566 - Linking Pipeline#0 -> PipelineWorker#0::Sink
+2026-07-06 21:07:02.620 | DEBUG    | pipecat.workers.runner:add_workers:214 - WorkerRunner 'runner-9a340ec0': added worker 'PipelineWorker#0'
+2026-07-06 21:07:02.620 | DEBUG    | pipecat.workers.runner:run:258 - WorkerRunner 'runner-9a340ec0': started running
+2026-07-06 21:07:02.620 | DEBUG    | pipecat.workers.runner:_start_worker:414 - WorkerRunner 'runner-9a340ec0': starting worker 'PipelineWorker#0'
+2026-07-06 21:07:02.621 | DEBUG    | pipecat.pipeline.worker:_wait_for_pipeline_start:965 - PipelineWorker#0: Starting. Waiting for StartFrame#0 to reach the end of the pipeline...
+2026-07-06 21:07:02.622 | DEBUG    | pipecat.audio.vad.vad_analyzer:set_params:155 - Setting VAD params to: confidence=0.7 start_secs=0.2 stop_secs=0.2 min_volume=0.6
+2026-07-06 21:07:02.623 | INFO     | __main__:on_client_connected:245 - ✅ 客户端已连接 — 准备接收中文语音输入
+2026-07-06 21:07:02.623 | WARNING  | pipecat.services.stt_service:service_metadata_frame:507 - FunASRSTTService#0: ttfs_p99_latency not set, using default 1.0s
+2026-07-06 21:07:02.625 | DEBUG    | pipecat.registry.registry:register:132 - Worker 'PipelineWorker#0' ready (local)
+2026-07-06 21:07:02.625 | DEBUG    | pipecat.workers.runner:_send_registry:466 - WorkerRunner 'runner-9a340ec0': broadcasting registry: ['PipelineWorker#0']
+2026-07-06 21:07:02.625 | DEBUG    | pipecat.workers.base_worker:_maybe_activate:1075 - Worker 'PipelineWorker#0': activated
+2026-07-06 21:07:02.625 | DEBUG    | pipecat.pipeline.worker:_wait_for_pipeline_start:968 - PipelineWorker#0: StartFrame#0 reached the end of the pipeline, pipeline is now ready.
+2026-07-06 21:07:05.622 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:05.652 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:05.683 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:05.713 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:05.744 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:05.747 | DEBUG    | pipecat.processors.aggregators.llm_response_universal:_on_user_turn_started:1199 - LLMUserAggregator#0: User started speaking (strategy: VADUserTurnStartStrategy#0)
+2026-07-06 21:07:05.747 | DEBUG    | pipecat.processors.frame_processor:broadcast_interruption:742 - LLMUserAggregator#0: broadcasting interruption
+2026-07-06 21:07:05.748 | DEBUG    | __main__:process_frame:167 - [VAD] User started speaking
+2026-07-06 21:07:05.775 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:05.805 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:05.836 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:05.840 | DEBUG    | __main__:process_frame:172 - [VAD] User stopped speaking
+  0%|[34m          [0m| 0/1 [00:00<?, ?it/s]2026-07-06 21:07:05.867 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:05.897 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:05.928 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:05.960 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:05.978 | DEBUG    | pipecat.audio.turn.smart_turn.base_smart_turn:analyze_end_of_turn:166 - End of Turn result: EndOfTurnState.COMPLETE
+2026-07-06 21:07:05.990 | DEBUG    | __main__:process_frame:167 - [VAD] User started speaking
+2026-07-06 21:07:05.991 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.022 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.053 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+100%|[34m██████████[0m| 1/1 [00:00<00:00,  4.22it/s]{'load_data': '0.000', 'extract_feat': '0.004', 'forward': '0.237', 'batch_size': '1', 'rtf': '0.304'}, : 100%|[34m██████████[0m| 1/1 [00:00<00:00,  4.22it/s]rtf_avg: 0.304: 100%|[34m██████████[0m| 1/1 [00:00<00:00,  4.22it/s]                                                                                          rtf_avg: 0.304: 100%|[34m██████████[0m| 1/1 [00:00<00:00,  4.21it/s]
+2026-07-06 21:07:06.082 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_processing_metrics:219 - FunASRSTTService#0 processing time: 0.242s
+2026-07-06 21:07:06.082 | DEBUG    | pipecat.services.funasr.stt:run_stt:191 - Transcription: [不一样不一样。]
+2026-07-06 21:07:06.082 | DEBUG    | pipecat.processors.metrics.frame_processor_metrics:stop_ttfb_metrics:131 - FunASRSTTService#0 TTFB: 0.443s
+2026-07-06 21:07:06.087 | INFO     | __main__:process_frame:131 - ============================================================
+2026-07-06 21:07:06.087 | INFO     | __main__:process_frame:132 - [STT #1] [   3.47s] 不一样不一样。
+2026-07-06 21:07:06.087 | INFO     | __main__:process_frame:133 - [STT] Language: zh
+2026-07-06 21:07:06.087 | INFO     | __main__:process_frame:134 - ============================================================
+2026-07-06 21:07:06.087 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.115 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.146 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.177 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.209 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.240 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.271 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.302 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.333 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.365 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.396 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.427 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.458 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.490 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.522 | DEBUG    | __main__:deserialize:92 - Audio chunk received: 3200 bytes
+2026-07-06 21:07:06.552 | INFO     | __main__:on_client_disconnected:249 - ❌ 客户端已断开
+2026-07-06 21:07:06.552 | DEBUG    | pipecat.pipeline.worker:_cancel:904 - Cancelling pipeline worker PipelineWorker#0
+2026-07-06 21:07:06.553 | DEBUG    | pipecat.pipeline.worker:_wait_for_pipeline_end:986 - PipelineWorker#0: Closing. Waiting for CancelFrame#0(reason: None) to reach the end of the pipeline...
+2026-07-06 21:07:06.556 | DEBUG    | pipecat.pipeline.worker:wait_for_cancel:978 - PipelineWorker#0: CancelFrame#0(reason: None) reached the end of the pipeline.
+2026-07-06 21:07:06.556 | DEBUG    | pipecat.utils.base_object:cleanup:176 - PipelineWorker#0: waiting on event handlers to finish ['on_pipeline_finished']...
+2026-07-06 21:07:06.557 | DEBUG    | pipecat.pipeline.worker:run:711 - Pipeline worker PipelineWorker#0 is finishing...
+2026-07-06 21:07:06.557 | DEBUG    | pipecat.pipeline.worker:run:715 - Pipeline worker PipelineWorker#0 has finished
+2026-07-06 21:07:06.558 | DEBUG    | pipecat.workers.runner:run:301 - WorkerRunner 'runner-9a340ec0': finished running
+/usr/local/Cellar/python@3.12/3.12.11/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '

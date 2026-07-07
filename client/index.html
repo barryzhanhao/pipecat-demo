@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pipecat + FunASR 中文语音识别</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      padding: 24px;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 8px;
+      color: #2d3748;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #718096;
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+
+    /* Status bar */
+    .status-bar {
+      background: white;
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      margin-bottom: 16px;
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      transition: background 0.3s;
+    }
+    .status-dot.connected { background: #48bb78; box-shadow: 0 0 6px #48bb78; }
+    .status-dot.connecting { background: #ecc94b; animation: pulse 1s infinite; }
+    .status-dot.error { background: #f56565; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .status-text {
+      font-size: 14px;
+      color: #4a5568;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      padding: 8px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    #connect-btn {
+      background: #48bb78;
+      color: white;
+    }
+    #connect-btn:hover:not(:disabled) { background: #38a169; }
+
+    #disconnect-btn {
+      background: #f56565;
+      color: white;
+    }
+    #disconnect-btn:hover:not(:disabled) { background: #e53e3e; }
+
+    /* VAD indicator */
+    .vad-indicator {
+      background: white;
+      border-radius: 12px;
+      padding: 12px 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .vad-bar {
+      flex: 1;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .vad-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #48bb78, #38a169);
+      border-radius: 4px;
+      transition: width 0.15s;
+    }
+    .vad-bar-fill.speaking {
+      width: 100% !important;
+      background: linear-gradient(90deg, #48bb78, #38a169);
+    }
+
+    .vad-label {
+      font-size: 13px;
+      font-weight: 600;
+      min-width: 56px;
+      color: #4a5568;
+    }
+
+    /* Transcript area */
+    .transcript-area {
+      background: white;
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      margin-bottom: 16px;
+    }
+
+    .transcript-area h3 {
+      font-size: 14px;
+      color: #a0aec0;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 12px;
+    }
+
+    #transcript-list {
+      max-height: 360px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .transcript-item {
+      padding: 10px 14px;
+      background: #f7fafc;
+      border-radius: 8px;
+      border-left: 3px solid #48bb78;
+      animation: fadeIn 0.3s ease;
+    }
+    .transcript-item .text {
+      font-size: 16px;
+      line-height: 1.5;
+      color: #2d3748;
+    }
+    .transcript-item .meta {
+      font-size: 11px;
+      color: #a0aec0;
+      margin-top: 4px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Debug log */
+    .debug-panel {
+      background: #1a202c;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .debug-panel .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .debug-panel .header h3 {
+      color: #a0aec0;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .debug-panel .header button {
+      padding: 2px 8px;
+      font-size: 11px;
+      background: #4a5568;
+      color: #e2e8f0;
+    }
+
+    #debug-log {
+      height: 200px;
+      overflow-y: auto;
+      font-family: "SF Mono", "Fira Code", "Consolas", monospace;
+      font-size: 11px;
+      line-height: 1.6;
+      color: #e2e8f0;
+    }
+    #debug-log .log-entry {
+      padding: 1px 0;
+      word-break: break-all;
+    }
+    #debug-log .log-entry.info { color: #63b3ed; }
+    #debug-log .log-entry.warn { color: #ecc94b; }
+    #debug-log .log-entry.error { color: #fc8181; }
+    #debug-log .log-entry.stt { color: #68d391; }
+    #debug-log .log-entry.vad { color: #d6bcfa; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎤 中文语音识别</h1>
+    <p class="subtitle">Pipecat + FunASR (SenseVoice) WebSocket Demo</p>
+
+    <!-- Status Bar -->
+    <div class="status-bar">
+      <div class="status-indicator">
+        <span class="status-dot" id="status-dot"></span>
+        <span class="status-text" id="status-text">未连接</span>
+      </div>
+      <div class="controls">
+        <button id="connect-btn">连接</button>
+        <button id="disconnect-btn" disabled>断开</button>
+      </div>
+    </div>
+
+    <!-- VAD Indicator -->
+    <div class="vad-indicator">
+      <span class="vad-label" id="vad-label">空闲</span>
+      <div class="vad-bar">
+        <div class="vad-bar-fill" id="vad-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Transcript -->
+    <div class="transcript-area">
+      <h3>📝 识别结果</h3>
+      <div id="transcript-list">
+        <div style="text-align:center;color:#a0aec0;font-size:14px;padding:40px 0;">
+          连接后开始说话，识别结果将显示在这里
+        </div>
+      </div>
+    </div>
+
+    <!-- Debug Log -->
+    <div class="debug-panel">
+      <div class="header">
+        <h3>🔍 调试日志</h3>
+        <button id="clear-log-btn">清空</button>
+      </div>
+      <div id="debug-log"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 配置
+    // =========================================================================
+    const SERVER_URL = 'http://localhost:7860';
+    const WS_SAMPLE_RATE = 16000;
+
+    // =========================================================================
+    // DOM 元素
+    // =========================================================================
+    const statusDot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+    const connectBtn = document.getElementById('connect-btn');
+    const disconnectBtn = document.getElementById('disconnect-btn');
+    const vadLabel = document.getElementById('vad-label');
+    const vadBarFill = document.getElementById('vad-bar-fill');
+    const transcriptList = document.getElementById('transcript-list');
+    const debugLog = document.getElementById('debug-log');
+    const clearLogBtn = document.getElementById('clear-log-btn');
+
+    // =========================================================================
+    // 状态
+    // =========================================================================
+    let ws = null;
+    let audioContext = null;
+    let mediaStream = null;
+    let scriptProcessor = null;
+    let mediaSource = null;
+    let isConnected = false;
+    let isRecording = false;
+    let isSpeaking = false;
+    let transcriptCount = 0;
+
+    // =========================================================================
+    // 工具函数
+    // =========================================================================
+    function setStatus(state, text) {
+      statusDot.className = 'status-dot';
+      if (state === 'connected') {
+        statusDot.classList.add('connected');
+        statusText.textContent = text || '已连接';
+      } else if (state === 'connecting') {
+        statusDot.classList.add('connecting');
+        statusText.textContent = text || '连接中...';
+      } else if (state === 'error') {
+        statusDot.classList.add('error');
+        statusText.textContent = text || '错误';
+      } else {
+        statusText.textContent = text || '未连接';
+      }
+    }
+
+    function log(message, type = 'info') {
+      const entry = document.createElement('div');
+      entry.className = `log-entry ${type}`;
+      const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      entry.textContent = `[${time}] ${message}`;
+      debugLog.appendChild(entry);
+      debugLog.scrollTop = debugLog.scrollHeight;
+      console.log(`[${type}] ${message}`);
+    }
+
+    function addTranscript(text, language) {
+      transcriptCount++;
+      // Remove placeholder if present
+      const placeholder = transcriptList.querySelector('div[style*="text-align:center"]');
+      if (placeholder) placeholder.remove();
+
+      const item = document.createElement('div');
+      item.className = 'transcript-item';
+      const time = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+      item.innerHTML = `
+        <div class="text">${escapeHtml(text)}</div>
+        <div class="meta">#${transcriptCount} · ${time} · ${language || 'auto'}</div>
+      `;
+      transcriptList.appendChild(item);
+      transcriptList.scrollTop = transcriptList.scrollHeight;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function setVadState(speaking) {
+      isSpeaking = speaking;
+      vadLabel.textContent = speaking ? '说话中' : '空闲';
+      vadBarFill.className = 'vad-bar-fill' + (speaking ? ' speaking' : '');
+      if (!speaking) {
+        vadBarFill.style.width = '0%';
+      }
+    }
+
+    // =========================================================================
+    // 音频处理：将麦克风音频降采样到 16kHz PCM16
+    // =========================================================================
+    function startAudioCapture() {
+      return new Promise(async (resolve, reject) => {
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              sampleRate: { ideal: 48000 },
+              channelCount: 1,
+            }
+          });
+
+          const sampleRate = 48000; // 浏览器采集率
+          audioContext = new AudioContext({ sampleRate });
+
+          const source = audioContext.createMediaStreamSource(mediaStream);
+
+          // 使用 ScriptProcessorNode 处理实时音频
+          const bufferSize = 2048;
+          scriptProcessor = audioContext.createScriptProcessor(bufferSize, 1, 1);
+
+          source.connect(scriptProcessor);
+          scriptProcessor.connect(audioContext.destination);
+
+          // 降采样 + PCM16 + Base64 发送
+          scriptProcessor.onaudioprocess = (event) => {
+            if (!isConnected || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+            const inputData = event.inputBuffer.getChannelData(0);
+            // Float32Array at 48kHz → downsampled to 16kHz
+            const downsampled = downsampleAudio(inputData, sampleRate, WS_SAMPLE_RATE);
+            // Float32 → PCM16 (Int16)
+            const pcm16 = float32ToPCM16(downsampled);
+            // Base64
+            const base64 = arrayBufferToBase64(pcm16.buffer);
+            // Send
+            ws.send(JSON.stringify({ type: 'audio', data: base64 }));
+          };
+
+          isRecording = true;
+          log('🎤 麦克风已启动 (48kHz → 16kHz 降采样)', 'info');
+          resolve();
+        } catch (err) {
+          log(`❌ 麦克风错误: ${err.message}`, 'error');
+          reject(err);
+        }
+      });
+    }
+
+    function downsampleAudio(buffer, fromRate, toRate) {
+      if (fromRate === toRate) return buffer;
+      const ratio = fromRate / toRate;
+      const newLength = Math.round(buffer.length / ratio);
+      const result = new Float32Array(newLength);
+      for (let i = 0; i < newLength; i++) {
+        const srcIndex = Math.round(i * ratio);
+        result[i] = buffer[Math.min(srcIndex, buffer.length - 1)];
+      }
+      return result;
+    }
+
+    function float32ToPCM16(float32Array) {
+      const int16Array = new Int16Array(float32Array.length);
+      for (let i = 0; i < float32Array.length; i++) {
+        const s = Math.max(-1, Math.min(1, float32Array[i]));
+        int16Array[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      return int16Array;
+    }
+
+    function arrayBufferToBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (let i = 0; i < bytes.byteLength; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary);
+    }
+
+    function stopAudioCapture() {
+      isRecording = false;
+      if (scriptProcessor) {
+        scriptProcessor.disconnect();
+        scriptProcessor = null;
+      }
+      if (audioContext) {
+        audioContext.close().catch(() => {});
+        audioContext = null;
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+      log('⏹️ 麦克风已关闭', 'info');
+    }
+
+    // =========================================================================
+    // WebSocket 连接
+    // =========================================================================
+    async function connect() {
+      if (isConnected) return;
+
+      try {
+        setStatus('connecting', '正在启动...');
+        connectBtn.disabled = true;
+
+        // Step 1: POST /start 获取 WebSocket 地址
+        log('🔄 POST /start 获取会话...', 'info');
+        const startResp = await fetch(`${SERVER_URL}/start`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ transport: 'websocket' }),
+        });
+        if (!startResp.ok) {
+          throw new Error(`/start 返回 ${startResp.status}: ${await startResp.text()}`);
+        }
+        const startData = await startResp.json();
+        log(`📡 WebSocket URL: ${startData.wsUrl}`, 'info');
+        if (startData.token) {
+          log(`🔑 Token: ${startData.token.substring(0, 8)}...`, 'info');
+        }
+
+        // Step 2: 建立 WebSocket 连接
+        const wsUrl = startData.token
+          ? `${startData.wsUrl}?token=${encodeURIComponent(startData.token)}`
+          : startData.wsUrl;
+
+        log(`🔗 正在连接 WebSocket...`, 'info');
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = async () => {
+          isConnected = true;
+          setStatus('connected', '已连接');
+          disconnectBtn.disabled = false;
+          log('✅ WebSocket 已连接', 'info');
+
+          // 启动麦克风
+          try {
+            await startAudioCapture();
+          } catch (err) {
+            log(`⚠️ 麦克风启动失败: ${err.message}`, 'warn');
+            log('请确保已授予麦克风权限', 'warn');
+          }
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            handleServerMessage(msg);
+          } catch (err) {
+            log(`⚠️ 消息解析失败: ${err.message}`, 'warn');
+          }
+        };
+
+        ws.onclose = (event) => {
+          log(`🔌 WebSocket 已断开 (code=${event.code})`, 'info');
+          disconnect();
+        };
+
+        ws.onerror = (err) => {
+          log(`❌ WebSocket 错误`, 'error');
+          setStatus('error', '连接错误');
+        };
+
+      } catch (err) {
+        log(`❌ 连接失败: ${err.message}`, 'error');
+        setStatus('error', '连接失败');
+        connectBtn.disabled = false;
+      }
+    }
+
+    function handleServerMessage(msg) {
+      switch (msg.type) {
+        case 'transcription':
+          log(`📝 STT: ${msg.text}`, 'stt');
+          addTranscript(msg.text, msg.language);
+          break;
+
+        case 'vad':
+          if (msg.state === 'started') {
+            setVadState(true);
+            log('🗣️ VAD: 开始说话', 'vad');
+          } else if (msg.state === 'stopped') {
+            setVadState(false);
+            log('🤫 VAD: 停止说话', 'vad');
+          }
+          break;
+
+        case 'error':
+          log(`⚠️ 服务器错误: ${msg.message}`, 'error');
+          break;
+
+        case 'server_message':
+          log(`📬 服务器消息: ${JSON.stringify(msg.data)}`, 'info');
+          break;
+
+        default:
+          log(`📨 未知消息: ${JSON.stringify(msg)}`, 'info');
+      }
+    }
+
+    function disconnect() {
+      isConnected = false;
+      setVadState(false);
+      stopAudioCapture();
+
+      if (ws) {
+        try { ws.close(); } catch(e) {}
+        ws = null;
+      }
+
+      setStatus('disconnected', '已断开');
+      connectBtn.disabled = false;
+      disconnectBtn.disabled = true;
+      log('👋 已断开连接', 'info');
+    }
+
+    // =========================================================================
+    // 事件绑定
+    // =========================================================================
+    connectBtn.addEventListener('click', connect);
+    disconnectBtn.addEventListener('click', disconnect);
+
+    clearLogBtn.addEventListener('click', () => {
+      debugLog.innerHTML = '';
+    });
+
+    // 页面关闭时自动断开
+    window.addEventListener('beforeunload', () => {
+      if (isConnected) disconnect();
+    });
+
+    // 初始状态
+    log('💡 点击「连接」开始语音识别', 'info');
+    log('💡 需要允许麦克风权限', 'info');
+  </script>
+</body>
+</html>
